@@ -1,0 +1,2243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>三角形珠子拼图 · 全解求解器</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --border: #dce0e8;
+      --fg: #181c24;
+      --muted: #60697c;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --secondary: #e9f0fd;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0e1117;
+        --card: #161b24;
+        --border: #2a3142;
+        --fg: #f0f3fa;
+        --muted: #939db2;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --secondary: #1e2a42;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      }
+    }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .hidden {
+      display: none !important;
+    }
+
+    /* App Shell */
+    .app-shell {
+      min-height: 100dvh;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 10px calc(10px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 2px;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .app-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pill {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 0 11px;
+      min-height: 36px;
+      transition: background-color 120ms ease, opacity 120ms ease, transform 90ms ease;
+    }
+    .btn:active:not(:disabled) {
+      background: var(--secondary);
+      transform: scale(0.97);
+    }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+    .btn-primary:active:not(:disabled) {
+      background: var(--primary);
+      opacity: 0.86;
+    }
+    .btn-danger-outline {
+      border-color: var(--error);
+      color: var(--error);
+      min-height: 28px;
+      padding: 0 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .btn-muted {
+      color: var(--muted);
+    }
+
+    /* Main Layout */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .col-board {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .col-tray {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+    .board-card {
+      position: relative;
+      padding: 8px 6px 6px;
+    }
+    .board-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+    }
+    .board-toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .status-banner {
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      min-height: 32px;
+    }
+    .status-text {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .txt-ok { color: var(--success); font-weight: 700; }
+    .txt-err { color: var(--error); font-weight: 700; }
+    .txt-pri { color: var(--primary); font-weight: 600; }
+    .txt-fg { color: var(--fg); font-weight: 700; }
+
+    /* Middle Thumb Action Bars */
+    .bar-edit {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .bar-edit .btn {
+      min-height: 44px;
+      border-radius: 12px;
+      padding: 0 6px;
+      font-size: 13px;
+    }
+    .bar-solution {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .bar-solution .btn {
+      min-height: 44px;
+      border-radius: 12px;
+      padding: 0 14px;
+    }
+    .sol-pager {
+      flex: 1;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .sol-input {
+      width: 52px;
+      text-align: center;
+      padding: 3px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* Piece Tray Panel */
+    .tray-panel {
+      flex: 1;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tray-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+      font-size: 12px;
+    }
+    .sel-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      background: var(--border);
+    }
+    .sel-hint {
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .link-btn:active {
+      color: var(--fg);
+      background: var(--bg);
+    }
+    .tray-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .tray-tile {
+      touch-action: none;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 5px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      cursor: grab;
+      transition: transform 100ms ease, border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
+    }
+    .tray-tile:active:not(.tile-placed) {
+      transform: scale(0.96);
+    }
+    .tray-tile.tile-selected {
+      border-color: var(--primary);
+      background: var(--secondary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .tray-tile.tile-placed {
+      opacity: 0.44;
+      cursor: pointer;
+    }
+    .tray-tile.tile-dragging {
+      opacity: 0.2;
+    }
+    .tile-svg {
+      display: block;
+      width: 100%;
+      height: 44px;
+      pointer-events: none;
+    }
+    .tile-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 1.1;
+      pointer-events: none;
+    }
+    .tile-name {
+      font-weight: 600;
+      color: var(--fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tile-cnt {
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* Solution Step Panel */
+    .sol-panel {
+      flex: 1;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .step-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .step-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .step-controls .btn {
+      min-height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 8px;
+      background: var(--bg);
+    }
+    .step-readout {
+      min-width: 44px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .step-range {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 22px;
+      margin: 0;
+      cursor: pointer;
+    }
+    .sol-inspector {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 8px 10px;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .sol-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sol-chip {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sol-chip.chip-active {
+      border-color: var(--primary);
+      background: var(--secondary);
+      color: var(--fg);
+      font-weight: 700;
+    }
+    .sol-chip.chip-pending {
+      opacity: 0.44;
+    }
+
+    /* SVG Piece Effects */
+    .piece-group {
+      cursor: grab;
+      transition: opacity 130ms ease, filter 130ms ease;
+    }
+    .piece-group:active { cursor: grabbing; }
+    .piece-solved { cursor: pointer; }
+    .piece-dim { opacity: 0.24; }
+    .piece-glow { filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.92)); }
+
+    /* Drag Ghost */
+    #drag-ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      z-index: 9999;
+      will-change: transform;
+      display: none;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.5));
+    }
+    #drag-ghost svg {
+      display: block;
+      overflow: visible;
+    }
+
+    /* Bottom Sheet Modal */
+    .sheet-root {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    .sheet-backdrop.open { opacity: 1; }
+    .sheet-panel {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 500px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transform: translateY(100%);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .sheet-panel.open { transform: translateY(0); }
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 0 auto;
+    }
+    .sheet-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sheet-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .sheet-sec-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .preset-btn {
+      min-height: 42px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+    }
+    .preset-btn:active { background: var(--secondary); }
+    .limit-pill {
+      min-height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .limit-pill.active {
+      border-color: var(--primary);
+      background: var(--secondary);
+      font-weight: 700;
+    }
+    .toggle-row {
+      min-height: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .toggle-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+    }
+    .tips-box {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .tips-box p { margin: 0 0 4px; }
+    .tips-box p:last-child { margin-bottom: 0; }
+    .tips-box strong { color: var(--fg); }
+
+    /* Desktop wide-screen adaptation */
+    @media (min-width: 860px) {
+      .app-shell {
+        max-width: 1040px;
+        padding: 18px 20px 24px;
+        gap: 14px;
+      }
+      .app-title { font-size: 18px; }
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .board-card { padding: 14px; }
+      .tray-panel, .sol-panel { padding: 14px; gap: 12px; }
+      .tray-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .tile-svg { height: 54px; }
+      .sheet-root { align-items: center; }
+      .sheet-panel {
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        padding-bottom: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="app-title">三角形珠子拼图求解器</h1>
+        <span id="header-pill" class="pill">固定 4 · 剩 8</span>
+      </div>
+      <button id="btn-open-sheet" type="button" class="btn">预设 / 设置</button>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left / Top: Board + Thumb Bar -->
+      <div class="col-board">
+        <section class="card board-card">
+          <div id="board-toast" class="board-toast hidden"></div>
+          <svg id="board-svg" viewBox="0 0 490 256" class="board-svg" role="img" aria-label="55 格三角形拼图棋盘">
+            <defs id="board-defs"></defs>
+            <path d="M 259 18 L 474 233 Q 488 247 468 249 L 22 249 Q 2 247 16 233 L 231 18 Q 245 4 259 18 Z"
+                  fill="#2a2e38" stroke="#555c6d" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M 256 23 L 467 234 Q 478 245 462 245 L 28 245 Q 12 245 23 234 L 234 23 Q 245 12 256 23 Z"
+                  fill="#17191e" stroke="#363c48" stroke-width="1.2" stroke-linejoin="round" />
+            <g id="layer-holes"></g>
+            <g id="layer-preview"></g>
+            <g id="layer-solved"></g>
+            <g id="layer-fixed"></g>
+            <g id="layer-overlay"></g>
+          </svg>
+          <div class="status-banner">
+            <span id="solve-status" class="status-text">拖放或点选下方模块，再点「计算全解」</span>
+            <button id="btn-stop" type="button" class="btn btn-danger-outline hidden">停止</button>
+          </div>
+        </section>
+
+        <!-- Edit Action Bar -->
+        <section id="bar-edit" class="bar-edit">
+          <button id="btn-rotate" type="button" class="btn" disabled>↻ 旋转</button>
+          <button id="btn-flip" type="button" class="btn" disabled>⇄ 翻转</button>
+          <button id="btn-remove" type="button" class="btn btn-muted" disabled>↩ 移回</button>
+          <button id="btn-solve" type="button" class="btn btn-primary">计算全解</button>
+        </section>
+
+        <!-- Solution Navigation Bar -->
+        <section id="bar-solution" class="bar-solution hidden">
+          <button id="btn-sol-prev" type="button" class="btn">◀</button>
+          <div class="sol-pager">
+            <span>第</span>
+            <input id="inp-sol-idx" type="number" inputmode="numeric" min="1" value="1" class="sol-input" />
+            <span>/ <span id="lbl-sol-total">0</span> 解</span>
+          </div>
+          <button id="btn-sol-next" type="button" class="btn">▶</button>
+          <button id="btn-back-edit" type="button" class="btn btn-primary">编辑</button>
+        </section>
+      </div>
+
+      <!-- Right / Bottom: Piece Tray OR Solution Step Scrubber -->
+      <div class="col-tray">
+        <section id="panel-tray" class="card tray-panel">
+          <div class="tray-header">
+            <div class="sel-info">
+              <span id="sel-dot" class="color-dot"></span>
+              <span id="sel-hint" class="sel-hint">按住拖上棋盘，或先点选再点棋盘放置</span>
+            </div>
+            <button id="btn-quick-clear" type="button" class="link-btn">清空</button>
+          </div>
+          <div id="tray-grid" class="tray-grid"></div>
+        </section>
+
+        <section id="panel-solution" class="card sol-panel hidden">
+          <div>
+            <div class="step-header">
+              <strong>分步演示</strong>
+              <div class="step-controls">
+                <button id="btn-step-prev" type="button" class="btn">上一步</button>
+                <span id="lbl-step" class="step-readout">0/0</span>
+                <button id="btn-step-next" type="button" class="btn">下一步</button>
+              </div>
+            </div>
+            <input id="rng-step" type="range" min="0" max="8" value="8" class="step-range" />
+          </div>
+          <div id="sol-inspector" class="sol-inspector"></div>
+          <div id="sol-chips" class="sol-chips"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Floating Drag Ghost -->
+  <div id="drag-ghost">
+    <svg id="drag-ghost-svg"></svg>
+  </div>
+
+  <!-- Bottom Sheet (Presets & Settings) -->
+  <div id="sheet-root" class="sheet-root hidden">
+    <div id="sheet-backdrop" class="sheet-backdrop"></div>
+    <div id="sheet-panel" class="sheet-panel">
+      <div class="sheet-handle"></div>
+      <div class="sheet-top">
+        <h2 class="sheet-title">预设与设置</h2>
+        <button id="btn-close-sheet" type="button" class="link-btn">完成</button>
+      </div>
+
+      <div>
+        <div class="sheet-sec-label">快速预设</div>
+        <div class="grid-2">
+          <button id="preset-photo" type="button" class="preset-btn">原题（4 块 · 唯一解）</button>
+          <button id="preset-two" type="button" class="preset-btn">2 块示例（7 解）</button>
+          <button id="preset-random" type="button" class="preset-btn">随机固定 4 块</button>
+          <button id="preset-clear" type="button" class="preset-btn btn-muted">清空全部固定块</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sheet-sec-label">最大求解数量上限</div>
+        <div class="grid-4">
+          <button type="button" data-limit="500" class="limit-pill">500</button>
+          <button type="button" data-limit="2000" class="limit-pill active">2,000</button>
+          <button type="button" data-limit="10000" class="limit-pill">10,000</button>
+          <button type="button" data-limit="0" class="limit-pill">不限</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sheet-sec-label">显示选项</div>
+        <div class="grid-2">
+          <label class="toggle-row">
+            <span>标记固定块圆点</span>
+            <input id="chk-pin" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>显示步骤序号</span>
+            <input id="chk-step-nums" type="checkbox" checked />
+          </label>
+        </div>
+      </div>
+
+      <div class="tips-box">
+        <p><strong>手机触控拖拽</strong>：按住拖拽时模块会自动上浮到指尖上方，看清绿色磁吸落点松手即放。</p>
+        <p><strong>单手点选放置</strong>：点选模块后按「旋转 / 翻转」调好方向，轻点棋盘自动就近吸附落位。</p>
+        <p><strong>电脑快捷键</strong>：拖拽或选中时按 <strong>R</strong> / 右键 / 滚轮旋转，<strong>F</strong> 翻转，<strong>Delete</strong> 移回，<strong>← / →</strong> 切换解法。</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Canonical 55-cell Board & 12 Lonpos Pieces
+    // =========================================================================
+    const BOARD_CELLS = [];
+    for (let u = 0; u < 10; u++) {
+      for (let v = 0; v < 10; v++) {
+        if (u + v <= 9) BOARD_CELLS.push([u, v]);
+      }
+    }
+
+    const PIECES = [
+      { id: 'Purple',     name: '深紫', shape: 'I4 直线', base: '#3b1d7a', hi: '#8363e0', lo: '#1d0b45', text: '#ffffff', cells: [[0,0],[1,0],[2,0],[3,0]] },
+      { id: 'Red',        name: '红色', shape: 'P5 块状', base: '#dc2626', hi: '#ff7d7d', lo: '#8c1414', text: '#ffffff', cells: [[0,0],[1,0],[2,0],[1,1],[2,1]] },
+      { id: 'Orange',     name: '橙色', shape: 'L4 短折', base: '#f59e0b', hi: '#ffe073', lo: '#a65c00', text: '#1a1a1a', cells: [[0,0],[0,1],[0,2],[-1,2]] },
+      { id: 'White',      name: '白色', shape: 'V3 小角', base: '#e8e5dd', hi: '#ffffff', lo: '#a8a397', text: '#1a1a1a', cells: [[0,0],[1,0],[0,1]] },
+      { id: 'Grey',       name: '灰色', shape: 'X5 十字', base: '#9ba3b6', hi: '#dadfe9', lo: '#5e6578', text: '#14171f', cells: [[0,0],[1,0],[-1,0],[0,1],[0,-1]] },
+      { id: 'LightPink',  name: '浅粉', shape: 'Y5 凸条', base: '#f7a2c0', hi: '#ffe0eb', lo: '#bf5e81', text: '#3b0d1f', cells: [[0,0],[0,1],[0,2],[0,3],[1,2]] },
+      { id: 'DarkBlue',   name: '深蓝', shape: 'L5 长折', base: '#134bc0', hi: '#6495ff', lo: '#09286e', text: '#ffffff', cells: [[0,0],[0,1],[0,2],[0,3],[1,3]] },
+      { id: 'DarkGreen',  name: '深绿', shape: 'N5 错位', base: '#079658', hi: '#4cd998', lo: '#025932', text: '#ffffff', cells: [[1,0],[1,1],[1,2],[0,2],[0,3]] },
+      { id: 'Magenta',    name: '玫红', shape: 'W5 阶梯', base: '#e63ba2', hi: '#ff96d5', lo: '#961763', text: '#ffffff', cells: [[2,0],[2,1],[1,1],[1,2],[0,2]] },
+      { id: 'LightGreen', name: '浅绿', shape: 'O4 方块', base: '#4ad132', hi: '#a7f794', lo: '#1f7d12', text: '#0b2b06', cells: [[0,0],[0,1],[1,0],[1,1]] },
+      { id: 'LightBlue',  name: '浅蓝', shape: 'V5 大角', base: '#6bc4ee', hi: '#c9efff', lo: '#247ca8', text: '#072436', cells: [[0,0],[0,1],[0,2],[1,0],[2,0]] },
+      { id: 'Yellow',     name: '黄色', shape: 'U5 凹形', base: '#facc15', hi: '#fff49c', lo: '#b58100', text: '#261a00', cells: [[0,0],[1,0],[2,0],[0,1],[2,1]] }
+    ];
+
+    const PIECE_BY_ID = Object.fromEntries(PIECES.map(p => [p.id, p]));
+
+    const PHOTO_PRESET = {
+      Purple: [[0,0],[1,0],[2,0],[3,0]],
+      Red:    [[4,0],[5,0],[6,0],[5,1],[6,1]],
+      Orange: [[7,0],[7,1],[7,2],[6,2]],
+      White:  [[8,0],[9,0],[8,1]]
+    };
+
+    const TWO_PIECE_PRESET = {
+      Purple: [[0,0],[1,0],[2,0],[3,0]],
+      Red:    [[4,0],[5,0],[6,0],[5,1],[6,1]]
+    };
+
+    // =========================================================================
+    // 2. Geometry & Transform Helpers
+    // =========================================================================
+    const NS = 'http://www.w3.org/2000/svg';
+    const VIEW_W = 490;
+    const VIEW_H = 256;
+    const S = 21.0;
+    const CX0 = 245;
+    const CY0 = 38;
+    const R = 13.5;
+    const TOUCH_LIFT_Y = 58;
+
+    function uvToXY(u, v) {
+      return [CX0 + (v - u) * S, CY0 + (u + v) * S];
+    }
+
+    function xyToUV(x, y) {
+      const dx = x - CX0;
+      const dy = y - CY0;
+      return [(dy - dx) / (2 * S), (dy + dx) / (2 * S)];
+    }
+
+    function svgEl(tag, attrs = {}) {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      return node;
+    }
+
+    function normalizeCells(pts) {
+      let minU = Infinity, minV = Infinity;
+      for (const [u, v] of pts) {
+        if (u < minU) minU = u;
+        if (v < minV) minV = v;
+      }
+      return pts.map(([u, v]) => [u - minU, v - minV]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    }
+
+    function transformCells(cells, rot, flipped) {
+      let pts = cells.map(([u, v]) => flipped ? [v, u] : [u, v]);
+      const steps = ((rot % 4) + 4) % 4;
+      for (let i = 0; i < steps; i++) pts = pts.map(([u, v]) => [v, -u]);
+      return normalizeCells(pts);
+    }
+
+    function getAllOrientations(cells) {
+      const seen = new Set();
+      const out = [];
+      for (const flipped of [false, true]) {
+        for (let rot = 0; rot < 4; rot++) {
+          const norm = transformCells(cells, rot, flipped);
+          const key = norm.map(([u, v]) => `${u},${v}`).join(';');
+          if (!seen.has(key)) { seen.add(key); out.push(norm); }
+        }
+      }
+      return out;
+    }
+
+    const PIECE_ORIENTATIONS = Object.fromEntries(
+      PIECES.map(p => [p.id, getAllOrientations(p.cells)])
+    );
+
+    function cellsCentroid(cells) {
+      let su = 0, sv = 0;
+      for (const [u, v] of cells) { su += u; sv += v; }
+      return [su / cells.length, sv / cells.length];
+    }
+
+    function isInsideBoard(u, v) {
+      return u >= 0 && v >= 0 && u + v <= 9;
+    }
+
+    function canPlaceCells(cells, fixedMap, ignoreId = null) {
+      const occ = new Set();
+      for (const [pid, pcells] of fixedMap.entries()) {
+        if (pid === ignoreId) continue;
+        for (const [u, v] of pcells) occ.add(u * 10 + v);
+      }
+      for (const [u, v] of cells) {
+        if (!isInsideBoard(u, v) || occ.has(u * 10 + v)) return false;
+      }
+      return true;
+    }
+
+    function inferOrientFromCells(pieceId, cells) {
+      const key = normalizeCells(cells).map(([u, v]) => `${u},${v}`).join(';');
+      const base = PIECE_BY_ID[pieceId].cells;
+      for (const flipped of [false, true]) {
+        for (let rot = 0; rot < 4; rot++) {
+          const cand = transformCells(base, rot, flipped);
+          if (cand.map(([u, v]) => `${u},${v}`).join(';') === key) return { rot, flipped };
+        }
+      }
+      return { rot: 0, flipped: false };
+    }
+
+    function haptic(ms = 8) {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(ms); } catch (_) {}
+      }
+    }
+
+    // =========================================================================
+    // 3. Application State
+    // =========================================================================
+    const state = {
+      fixedMap: new Map(),
+      orients: new Map(PIECES.map(p => [p.id, { rot: 0, flipped: false }])),
+      selectedId: null,
+      hoverPreview: null,
+      solveLimit: 2000,
+
+      solving: false,
+      solveTaskId: 0,
+      solveResult: null,
+      viewingSolutions: false,
+      currentSolIdx: 0,
+      solStep: 0,
+      focusedSolPieceId: null,
+
+      showPins: true,
+      showStepNums: true,
+      drag: null,
+      lastPointerX: 0,
+      lastPointerY: 0
+    };
+
+    // =========================================================================
+    // 4. Connected-Component Pre-check + Time-Sliced Iterative DLX Solver
+    // =========================================================================
+    function checkConnectedComponentsFeasible(remCells, remPieces) {
+      const remSet = new Set(remCells.map(([u, v]) => u * 10 + v));
+      let reachable = 1n;
+      for (const id of remPieces) reachable |= (reachable << BigInt(PIECE_BY_ID[id].cells.length));
+      const visited = new Set();
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (const [u0, v0] of remCells) {
+        const k0 = u0 * 10 + v0;
+        if (visited.has(k0)) continue;
+        let compSize = 0;
+        const q = [[u0, v0]];
+        visited.add(k0);
+        while (q.length > 0) {
+          const [u, v] = q.pop();
+          compSize++;
+          for (const [du, dv] of dirs) {
+            const nu = u + du, nv = v + dv;
+            const nk = nu * 10 + nv;
+            if (nu >= 0 && nv >= 0 && nu + nv <= 9 && remSet.has(nk) && !visited.has(nk)) {
+              visited.add(nk);
+              q.push([nu, nv]);
+            }
+          }
+        }
+        if (((reachable >> BigInt(compSize)) & 1n) === 0n) {
+          return { ok: false, badSize: compSize };
+        }
+      }
+      return { ok: true };
+    }
+
+    function createDLXSolver(fixedMap, limit, randomizeRows = false) {
+      const occ = new Set();
+      for (const cells of fixedMap.values()) {
+        for (const [u, v] of cells) occ.add(u * 10 + v);
+      }
+      const remCells = BOARD_CELLS.filter(([u, v]) => !occ.has(u * 10 + v));
+      const remPieces = PIECES.map(p => p.id).filter(id => !fixedMap.has(id));
+
+      if (remPieces.length === 0) {
+        return { trivial: true, rows: [], solutions: remCells.length === 0 ? [[]] : [], reason: null };
+      }
+
+      const feas = checkConnectedComponentsFeasible(remCells, remPieces);
+      if (!feas.ok) {
+        return { trivial: true, rows: [], solutions: [], reason: `存在 ${feas.badSize} 格孤立空洞，无法拼合` };
+      }
+
+      const cMap = new Int32Array(100).fill(-1);
+      remCells.forEach(([u, v], idx) => { cMap[u * 10 + v] = idx; });
+      const nCols = remCells.length + remPieces.length;
+
+      const rows = [];
+      for (let pi = 0; pi < remPieces.length; pi++) {
+        const pid = remPieces[pi];
+        const pcol = remCells.length + pi;
+        for (const orient of PIECE_ORIENTATIONS[pid]) {
+          for (let u0 = 0; u0 < 10; u0++) {
+            for (let v0 = 0; v0 < 10; v0++) {
+              let ok = true;
+              const cols = [pcol];
+              const placed = [];
+              for (let k = 0; k < orient.length; k++) {
+                const u = u0 + orient[k][0];
+                const v = v0 + orient[k][1];
+                if (u < 0 || v < 0 || u + v > 9) { ok = false; break; }
+                const ci = cMap[u * 10 + v];
+                if (ci < 0) { ok = false; break; }
+                cols.push(ci);
+                placed.push([u, v]);
+              }
+              if (ok) rows.push({ pid, cols, cells: placed });
+            }
+          }
+        }
+      }
+
+      if (randomizeRows) {
+        for (let i = rows.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = rows[i]; rows[i] = rows[j]; rows[j] = tmp;
+        }
+      }
+
+      let totalNodes = nCols + 1;
+      for (let i = 0; i < rows.length; i++) totalNodes += rows[i].cols.length;
+
+      const L = new Int32Array(totalNodes);
+      const R = new Int32Array(totalNodes);
+      const U = new Int32Array(totalNodes);
+      const D = new Int32Array(totalNodes);
+      const C = new Int32Array(totalNodes);
+      const S = new Int32Array(nCols + 1);
+      const rowId = new Int32Array(totalNodes);
+
+      for (let i = 0; i <= nCols; i++) {
+        L[i] = i === 0 ? nCols : i - 1;
+        R[i] = i === nCols ? 0 : i + 1;
+        U[i] = i;
+        D[i] = i;
+        C[i] = i;
+      }
+
+      let nextNode = nCols + 1;
+      for (let ri = 0; ri < rows.length; ri++) {
+        const cols = rows[ri].cols;
+        const k = cols.length;
+        const first = nextNode;
+        for (let idx = 0; idx < k; idx++) {
+          const col1 = cols[idx] + 1;
+          const nid = nextNode++;
+          L[nid] = first + (idx === 0 ? k - 1 : idx - 1);
+          R[nid] = first + (idx === k - 1 ? 0 : idx + 1);
+          U[nid] = U[col1];
+          D[nid] = col1;
+          C[nid] = col1;
+          rowId[nid] = ri;
+          D[U[col1]] = nid;
+          U[col1] = nid;
+          S[col1]++;
+        }
+      }
+
+      function cover(c) {
+        L[R[c]] = L[c];
+        R[L[c]] = R[c];
+        for (let i = D[c]; i !== c; i = D[i]) {
+          for (let j = R[i]; j !== i; j = R[j]) {
+            U[D[j]] = U[j];
+            D[U[j]] = D[j];
+            S[C[j]]--;
+          }
+        }
+      }
+
+      function uncover(c) {
+        for (let i = U[c]; i !== c; i = U[i]) {
+          for (let j = L[i]; j !== i; j = L[j]) {
+            S[C[j]]++;
+            U[D[j]] = j;
+            D[U[j]] = j;
+          }
+        }
+        L[R[c]] = c;
+        R[L[c]] = c;
+      }
+
+      function chooseCol() {
+        let bestC = R[0], bestS = S[bestC];
+        for (let c = R[bestC]; c !== 0; c = R[c]) {
+          if (S[c] < bestS) {
+            bestS = S[c];
+            bestC = c;
+            if (bestS <= 1) break;
+          }
+        }
+        return bestC;
+      }
+
+      const solutions = [];
+      const chosen = [];
+      const stackCol = new Int32Array(nCols + 2);
+      const stackRow = new Int32Array(nCols + 2);
+      let sp = 0;
+      let hitLimit = false;
+
+      const c0 = chooseCol();
+      if (c0 !== 0 && S[c0] > 0) {
+        cover(c0);
+        stackCol[sp] = c0;
+        stackRow[sp] = c0;
+        sp++;
+      }
+
+      const maxSols = limit > 0 ? limit : Infinity;
+
+      function runSlice(budgetMs) {
+        const tSlice = performance.now();
+        let iter = 0;
+        while (sp > 0) {
+          if ((++iter & 511) === 0 && performance.now() - tSlice >= budgetMs) return false;
+          const col = stackCol[sp - 1];
+          const prevRow = stackRow[sp - 1];
+          if (prevRow !== col) {
+            for (let j = L[prevRow]; j !== prevRow; j = L[j]) uncover(C[j]);
+            chosen.pop();
+          }
+          const nextR = D[prevRow];
+          if (nextR === col) {
+            uncover(col);
+            sp--;
+            continue;
+          }
+          stackRow[sp - 1] = nextR;
+          chosen.push(rowId[nextR]);
+          for (let j = R[nextR]; j !== nextR; j = R[j]) cover(C[j]);
+
+          if (R[0] === 0) {
+            solutions.push(chosen.slice());
+            if (solutions.length >= maxSols) { hitLimit = true; return true; }
+          } else {
+            const cNext = chooseCol();
+            if (S[cNext] > 0) {
+              cover(cNext);
+              stackCol[sp] = cNext;
+              stackRow[sp] = cNext;
+              sp++;
+            }
+          }
+        }
+        return true;
+      }
+
+      return { trivial: false, rows, solutions, runSlice, isHitLimit: () => hitLimit };
+    }
+
+    function getOrderedSolutionPieces(solRowIds, rows) {
+      const list = solRowIds.map(ri => {
+        const row = rows[ri];
+        let minR = Infinity, minV = Infinity;
+        for (const [u, v] of row.cells) {
+          const r = u + v;
+          if (r < minR || (r === minR && v < minV)) { minR = r; minV = v; }
+        }
+        return { pid: row.pid, cells: row.cells, minR, minV };
+      });
+      list.sort((a, b) => a.minR - b.minR || a.minV - b.minV);
+      return list;
+    }
+
+    // =========================================================================
+    // 5. Board, Tray & Floating Ghost Rendering
+    // =========================================================================
+    const boardSvg = document.getElementById('board-svg');
+    const boardDefs = document.getElementById('board-defs');
+    const layerHoles = document.getElementById('layer-holes');
+    const layerPreview = document.getElementById('layer-preview');
+    const layerSolved = document.getElementById('layer-solved');
+    const layerFixed = document.getElementById('layer-fixed');
+    const layerOverlay = document.getElementById('layer-overlay');
+    const trayGrid = document.getElementById('tray-grid');
+    const dragGhostEl = document.getElementById('drag-ghost');
+    const dragGhostSvg = document.getElementById('drag-ghost-svg');
+    const elToast = document.getElementById('board-toast');
+
+    function initBoardBase() {
+      boardDefs.innerHTML = '';
+      const hg = svgEl('radialGradient', { id: 'grad-hole', cx: '58%', cy: '58%', r: '60%' });
+      hg.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#2a2d36' }));
+      hg.appendChild(svgEl('stop', { offset: '75%', 'stop-color': '#121419' }));
+      hg.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#090a0d' }));
+      boardDefs.appendChild(hg);
+
+      for (const p of PIECES) {
+        const g = svgEl('radialGradient', { id: `grad-b-${p.id}`, cx: '34%', cy: '30%', r: '68%' });
+        g.appendChild(svgEl('stop', { offset: '0%', 'stop-color': p.hi }));
+        g.appendChild(svgEl('stop', { offset: '45%', 'stop-color': p.base }));
+        g.appendChild(svgEl('stop', { offset: '100%', 'stop-color': p.lo }));
+        boardDefs.appendChild(g);
+      }
+
+      layerHoles.innerHTML = '';
+      for (const [u, v] of BOARD_CELLS) {
+        const [x, y] = uvToXY(u, v);
+        layerHoles.appendChild(svgEl('circle', {
+          cx: x, cy: y, r: R - 0.8,
+          fill: 'url(#grad-hole)',
+          stroke: '#323743',
+          'stroke-width': 1
+        }));
+      }
+    }
+
+    function buildPieceGroup(piece, cells, opts = {}) {
+      const {
+        cls = 'piece-group',
+        highlighted = false,
+        dimmed = false,
+        opacity = 1,
+        strokeColor = null,
+        strokeWidth = null,
+        showPin = false,
+        stepNum = null
+      } = opts;
+
+      const g = svgEl('g', {
+        class: `${cls}${highlighted ? ' piece-glow' : ''}${dimmed ? ' piece-dim' : ''}`,
+        opacity
+      });
+
+      for (let i = 0; i < cells.length; i++) {
+        for (let j = i + 1; j < cells.length; j++) {
+          if (Math.abs(cells[i][0] - cells[j][0]) + Math.abs(cells[i][1] - cells[j][1]) === 1) {
+            const [x1, y1] = uvToXY(cells[i][0], cells[i][1]);
+            const [x2, y2] = uvToXY(cells[j][0], cells[j][1]);
+            g.appendChild(svgEl('line', {
+              x1, y1, x2, y2, stroke: piece.base, 'stroke-width': 12.8, 'stroke-linecap': 'round'
+            }));
+          }
+        }
+      }
+
+      for (const [u, v] of cells) {
+        const [x, y] = uvToXY(u, v);
+        g.appendChild(svgEl('circle', {
+          cx: x, cy: y, r: R,
+          fill: `url(#grad-b-${piece.id})`,
+          stroke: strokeColor || (highlighted ? '#ffffff' : 'rgba(0,0,0,0.34)'),
+          'stroke-width': strokeWidth ?? (highlighted ? 2.1 : 0.85)
+        }));
+      }
+
+      if (showPin) {
+        for (const [u, v] of cells) {
+          const [x, y] = uvToXY(u, v);
+          g.appendChild(svgEl('circle', {
+            cx: x, cy: y, r: 2.8, fill: piece.text, opacity: 0.72, 'pointer-events': 'none'
+          }));
+        }
+      }
+
+      if (stepNum !== null) {
+        for (const [u, v] of cells) {
+          const [x, y] = uvToXY(u, v);
+          const t = svgEl('text', {
+            x, y: y + 4.3, 'text-anchor': 'middle', 'font-size': '12', 'font-weight': '700',
+            fill: piece.text, opacity: dimmed ? 0.24 : 0.94, 'pointer-events': 'none'
+          });
+          t.textContent = String(stepNum);
+          g.appendChild(t);
+        }
+      }
+      return g;
+    }
+
+    function getActiveSolutionPieces() {
+      const res = state.solveResult;
+      if (!res || !res.solutions || res.solutions.length === 0) return null;
+      const idx = Math.max(0, Math.min(state.currentSolIdx, res.solutions.length - 1));
+      return getOrderedSolutionPieces(res.solutions[idx], res.rows);
+    }
+
+    function renderBoard() {
+      layerPreview.innerHTML = '';
+      layerSolved.innerHTML = '';
+      layerFixed.innerHTML = '';
+      layerOverlay.innerHTML = '';
+
+      const activeSol = getActiveSolutionPieces();
+      const showSol = state.viewingSolutions && activeSol !== null;
+      const focusId = showSol ? state.focusedSolPieceId : null;
+
+      if (showSol) {
+        const limitStep = state.solStep;
+        const autoHl = focusId || (limitStep > 0 && limitStep < activeSol.length ? activeSol[limitStep - 1].pid : null);
+        activeSol.forEach((item, idx) => {
+          const stepIdx = idx + 1;
+          if (stepIdx > limitStep) return;
+          const piece = PIECE_BY_ID[item.pid];
+          const g = buildPieceGroup(piece, item.cells, {
+            cls: 'piece-group piece-solved',
+            highlighted: autoHl === item.pid,
+            dimmed: Boolean(focusId) && focusId !== item.pid,
+            stepNum: state.showStepNums ? stepIdx : null
+          });
+          g.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            state.focusedSolPieceId = (state.focusedSolPieceId === item.pid) ? null : item.pid;
+            haptic(6);
+            renderAll();
+          });
+          layerSolved.appendChild(g);
+        });
+      }
+
+      for (const [pid, cells] of state.fixedMap.entries()) {
+        const piece = PIECE_BY_ID[pid];
+        const g = buildPieceGroup(piece, cells, {
+          highlighted: !showSol && state.selectedId === pid,
+          dimmed: Boolean(focusId),
+          showPin: showSol && state.showPins
+        });
+        g.addEventListener('pointerdown', (e) => onBoardPieceDown(e, pid));
+        layerFixed.appendChild(g);
+      }
+
+      const preview = (state.drag && state.drag.active && state.drag.snap)
+        ? { pieceId: state.drag.pieceId, cells: state.drag.snap.cells, valid: state.drag.snap.valid }
+        : (!showSol && !state.drag && state.hoverPreview ? state.hoverPreview : null);
+
+      if (preview) {
+        const piece = PIECE_BY_ID[preview.pieceId];
+        if (preview.valid) {
+          const g = buildPieceGroup(piece, preview.cells, {
+            cls: '', opacity: 0.76, strokeColor: '#4ade80', strokeWidth: 2.3
+          });
+          g.setAttribute('pointer-events', 'none');
+          layerPreview.appendChild(g);
+        } else {
+          for (const [u, v] of preview.cells) {
+            if (!isInsideBoard(u, v)) continue;
+            const [x, y] = uvToXY(u, v);
+            layerOverlay.appendChild(svgEl('circle', {
+              cx: x, cy: y, r: R - 1,
+              fill: 'rgba(239, 68, 68, 0.34)', stroke: '#f87171', 'stroke-width': 1.9, 'pointer-events': 'none'
+            }));
+          }
+        }
+      }
+    }
+
+    function renderMiniSVG(piece, cells) {
+      const pts = cells.map(([u, v]) => [(v - u) * 13, (u + v) * 13]);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+      const pad = 12;
+      const w = Math.max(48, (maxX - minX) + pad * 2);
+      const h = Math.max(40, (maxY - minY) + pad * 2);
+      const ox = (w - (maxX - minX)) / 2 - minX;
+      const oy = (h - (maxY - minY)) / 2 - minY;
+
+      const svg = svgEl('svg', { viewBox: `0 0 ${w.toFixed(1)} ${h.toFixed(1)}`, class: 'tile-svg' });
+      const defs = svgEl('defs');
+      const gid = `mg-${piece.id}`;
+      const gr = svgEl('radialGradient', { id: gid, cx: '34%', cy: '30%', r: '68%' });
+      gr.appendChild(svgEl('stop', { offset: '0%', 'stop-color': piece.hi }));
+      gr.appendChild(svgEl('stop', { offset: '45%', 'stop-color': piece.base }));
+      gr.appendChild(svgEl('stop', { offset: '100%', 'stop-color': piece.lo }));
+      defs.appendChild(gr);
+      svg.appendChild(defs);
+
+      const mp = (u, v) => [(v - u) * 13 + ox, (u + v) * 13 + oy];
+      for (let i = 0; i < cells.length; i++) {
+        for (let j = i + 1; j < cells.length; j++) {
+          if (Math.abs(cells[i][0] - cells[j][0]) + Math.abs(cells[i][1] - cells[j][1]) === 1) {
+            const [x1, y1] = mp(cells[i][0], cells[i][1]);
+            const [x2, y2] = mp(cells[j][0], cells[j][1]);
+            svg.appendChild(svgEl('line', {
+              x1, y1, x2, y2, stroke: piece.base, 'stroke-width': 7.5, 'stroke-linecap': 'round'
+            }));
+          }
+        }
+      }
+      for (const [u, v] of cells) {
+        const [x, y] = mp(u, v);
+        svg.appendChild(svgEl('circle', {
+          cx: x, cy: y, r: 8.2, fill: `url(#${gid})`, stroke: 'rgba(0,0,0,0.28)', 'stroke-width': 0.7
+        }));
+      }
+      return svg;
+    }
+
+    function renderTray() {
+      trayGrid.innerHTML = '';
+      for (const piece of PIECES) {
+        const isPlaced = state.fixedMap.has(piece.id);
+        const isDragging = state.drag && state.drag.active && state.drag.pieceId === piece.id;
+        const isSel = state.selectedId === piece.id;
+        const o = state.orients.get(piece.id);
+        const cells = transformCells(piece.cells, o.rot, o.flipped);
+
+        const tile = document.createElement('div');
+        tile.className = 'tray-tile'
+          + (isPlaced ? ' tile-placed' : '')
+          + (!isPlaced && isSel ? ' tile-selected' : '')
+          + (isDragging ? ' tile-dragging' : '');
+
+        tile.appendChild(renderMiniSVG(piece, cells));
+
+        const lbl = document.createElement('div');
+        lbl.className = 'tile-meta';
+        lbl.innerHTML = `<span class="tile-name">${piece.name}</span><span class="tile-cnt">${isPlaced ? '已放' : piece.cells.length}</span>`;
+        tile.appendChild(lbl);
+
+        tile.addEventListener('pointerdown', (e) => onTrayTileDown(e, piece.id));
+        tile.addEventListener('dblclick', () => {
+          if (state.fixedMap.has(piece.id)) {
+            state.fixedMap.delete(piece.id);
+            state.selectedId = piece.id;
+            invalidateSolutions();
+            showToast(`已将${piece.name}移回托盘`);
+            renderAll();
+          }
+        });
+        trayGrid.appendChild(tile);
+      }
+    }
+
+    function renderDragGhost() {
+      const d = state.drag;
+      if (!d || !d.active) {
+        dragGhostEl.style.display = 'none';
+        return;
+      }
+      const piece = PIECE_BY_ID[d.pieceId];
+      const scale = d.scale;
+      const sPx = S * scale;
+      const rPx = R * scale;
+      const bridgePx = 12.8 * scale;
+
+      const pts = d.cellsRel.map(([u, v]) => [(v - u - (d.grabV - d.grabU)) * sPx, (u + v - (d.grabU + d.grabV)) * sPx]);
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+      const pad = rPx + 4;
+      const w = (maxX - minX) + pad * 2;
+      const h = (maxY - minY) + pad * 2;
+      const ox = pad - minX;
+      const oy = pad - minY;
+
+      dragGhostSvg.setAttribute('width', w.toFixed(1));
+      dragGhostSvg.setAttribute('height', h.toFixed(1));
+      dragGhostSvg.setAttribute('viewBox', `0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
+      dragGhostSvg.innerHTML = '';
+
+      const defs = svgEl('defs');
+      const gr = svgEl('radialGradient', { id: 'grad-m-ghost', cx: '34%', cy: '30%', r: '68%' });
+      gr.appendChild(svgEl('stop', { offset: '0%', 'stop-color': piece.hi }));
+      gr.appendChild(svgEl('stop', { offset: '45%', 'stop-color': piece.base }));
+      gr.appendChild(svgEl('stop', { offset: '100%', 'stop-color': piece.lo }));
+      defs.appendChild(gr);
+      dragGhostSvg.appendChild(defs);
+
+      const mp = (u, v) => [
+        (v - u - (d.grabV - d.grabU)) * sPx + ox,
+        (u + v - (d.grabU + d.grabV)) * sPx + oy
+      ];
+
+      for (let i = 0; i < d.cellsRel.length; i++) {
+        for (let j = i + 1; j < d.cellsRel.length; j++) {
+          if (Math.abs(d.cellsRel[i][0] - d.cellsRel[j][0]) + Math.abs(d.cellsRel[i][1] - d.cellsRel[j][1]) === 1) {
+            const [x1, y1] = mp(d.cellsRel[i][0], d.cellsRel[i][1]);
+            const [x2, y2] = mp(d.cellsRel[j][0], d.cellsRel[j][1]);
+            dragGhostSvg.appendChild(svgEl('line', {
+              x1, y1, x2, y2, stroke: piece.base, 'stroke-width': bridgePx, 'stroke-linecap': 'round'
+            }));
+          }
+        }
+      }
+      for (const [u, v] of d.cellsRel) {
+        const [x, y] = mp(u, v);
+        dragGhostSvg.appendChild(svgEl('circle', {
+          cx: x, cy: y, r: rPx, fill: 'url(#grad-m-ghost)', stroke: 'rgba(255,255,255,0.75)', 'stroke-width': 1.2
+        }));
+      }
+
+      const effY = d.currY - d.liftY;
+      dragGhostEl.style.display = 'block';
+      dragGhostEl.style.opacity = (d.snap && d.snap.valid) ? '0.35' : '0.96';
+      dragGhostEl.style.transform = `translate3d(${(d.currX - ox).toFixed(1)}px, ${(effY - oy).toFixed(1)}px, 0)`;
+    }
+
+    // =========================================================================
+    // 6. UI State Rendering
+    // =========================================================================
+    const elHeaderPill = document.getElementById('header-pill');
+    const elSolveStatus = document.getElementById('solve-status');
+    const btnStop = document.getElementById('btn-stop');
+    const barEdit = document.getElementById('bar-edit');
+    const barSolution = document.getElementById('bar-solution');
+    const panelTray = document.getElementById('panel-tray');
+    const panelSolution = document.getElementById('panel-solution');
+    const btnRotate = document.getElementById('btn-rotate');
+    const btnFlip = document.getElementById('btn-flip');
+    const btnRemove = document.getElementById('btn-remove');
+    const btnSolve = document.getElementById('btn-solve');
+    const elSelDot = document.getElementById('sel-dot');
+    const elSelHint = document.getElementById('sel-hint');
+    const btnSolPrev = document.getElementById('btn-sol-prev');
+    const btnSolNext = document.getElementById('btn-sol-next');
+    const inpSolIdx = document.getElementById('inp-sol-idx');
+    const lblSolTotal = document.getElementById('lbl-sol-total');
+    const rngStep = document.getElementById('rng-step');
+    const lblStep = document.getElementById('lbl-step');
+    const btnStepPrev = document.getElementById('btn-step-prev');
+    const btnStepNext = document.getElementById('btn-step-next');
+    const elSolInspector = document.getElementById('sol-inspector');
+    const elSolChips = document.getElementById('sol-chips');
+
+    let toastTimer = null;
+    function showToast(msg, persistent = false) {
+      if (!msg) { elToast.classList.add('hidden'); return; }
+      elToast.textContent = msg;
+      elToast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      if (!persistent) toastTimer = setTimeout(() => elToast.classList.add('hidden'), 1900);
+    }
+
+    function renderUI() {
+      const fixedCnt = state.fixedMap.size;
+      elHeaderPill.textContent = `固定 ${fixedCnt} · 剩 ${PIECES.length - fixedCnt}`;
+
+      const showSol = state.viewingSolutions && state.solveResult && state.solveResult.solutions.length > 0;
+      barEdit.classList.toggle('hidden', showSol);
+      barSolution.classList.toggle('hidden', !showSol);
+      panelTray.classList.toggle('hidden', showSol);
+      panelSolution.classList.toggle('hidden', !showSol);
+      btnStop.classList.toggle('hidden', !state.solving);
+      btnSolve.disabled = state.solving;
+
+      if (state.selectedId) {
+        const p = PIECE_BY_ID[state.selectedId];
+        const onBoard = state.fixedMap.has(p.id);
+        elSelDot.style.background = p.base;
+        elSelHint.textContent = onBoard
+          ? `已选 ${p.name}（棋盘固定）：可旋转、翻转或移回`
+          : `已选 ${p.name}（${p.shape}）：轻点棋盘即可放置`;
+        btnRotate.disabled = false;
+        btnFlip.disabled = false;
+        btnRemove.disabled = !onBoard;
+      } else {
+        elSelDot.style.background = 'var(--border)';
+        elSelHint.textContent = '按住拖上棋盘，或先点选再点棋盘放置';
+        btnRotate.disabled = true;
+        btnFlip.disabled = true;
+        btnRemove.disabled = true;
+      }
+
+      const res = state.solveResult;
+      if (!res) {
+        elSolveStatus.innerHTML = '拖放或点选下方模块，再点「计算全解」';
+      } else {
+        const n = res.solutions.length;
+        const msStr = res.ms < 1000 ? `${Math.round(res.ms)} ms` : `${(res.ms / 1000).toFixed(2)} s`;
+        if (state.solving) {
+          elSolveStatus.innerHTML = `<span class="txt-pri">搜索中…</span> 已找到 <span class="txt-fg">${n.toLocaleString()}</span> 解（${msStr}）`;
+        } else if (n === 0) {
+          const r = res.reason ? `：${res.reason}` : '，当前固定模式无法拼合';
+          elSolveStatus.innerHTML = `<span class="txt-err">无解</span>${r}`;
+        } else if (res.stopped) {
+          elSolveStatus.innerHTML = `已停止 · 共找到 <span class="txt-fg">${n.toLocaleString()}</span> 解（${msStr}）`;
+        } else if (res.hitLimit) {
+          elSolveStatus.innerHTML = `已达上限 <span class="txt-fg">${n.toLocaleString()}</span> 解（可在设置调高上限）`;
+        } else if (n === 1) {
+          elSolveStatus.innerHTML = `<span class="txt-ok">唯一解！</span> 共 1 个解法（${msStr}）`;
+        } else {
+          elSolveStatus.innerHTML = `<span class="txt-ok">完成</span> · 共找到 <span class="txt-fg">${n.toLocaleString()}</span> 个解法（${msStr}）`;
+        }
+      }
+
+      if (!showSol) return;
+
+      const totalSols = res.solutions.length;
+      lblSolTotal.textContent = totalSols.toLocaleString();
+      inpSolIdx.max = String(totalSols);
+      inpSolIdx.value = String(state.currentSolIdx + 1);
+      btnSolPrev.disabled = state.currentSolIdx <= 0;
+      btnSolNext.disabled = state.currentSolIdx >= totalSols - 1;
+
+      const ordered = getActiveSolutionPieces() || [];
+      const totalSteps = ordered.length;
+      rngStep.max = String(totalSteps);
+      rngStep.value = String(state.solStep);
+      lblStep.textContent = `${state.solStep}/${totalSteps}`;
+      btnStepPrev.disabled = state.solStep <= 0;
+      btnStepNext.disabled = state.solStep >= totalSteps;
+
+      elSolInspector.innerHTML = '';
+      const activeItem = state.focusedSolPieceId
+        ? ordered.find(x => x.pid === state.focusedSolPieceId)
+        : (state.solStep > 0 && state.solStep < totalSteps ? ordered[state.solStep - 1] : null);
+
+      if (activeItem) {
+        const p = PIECE_BY_ID[activeItem.pid];
+        const stepNo = ordered.indexOf(activeItem) + 1;
+        const left = document.createElement('span');
+        left.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        left.innerHTML = `<span class="color-dot" style="background:${p.base}"></span><span>第 ${stepNo} 步 · <strong>${p.name}</strong>（${p.shape}）</span>`;
+        elSolInspector.appendChild(left);
+
+        const lockBtn = document.createElement('button');
+        lockBtn.type = 'button';
+        lockBtn.className = 'btn';
+        lockBtn.style.cssText = 'min-height:28px;padding:0 10px;font-size:12px;border-radius:8px;flex-shrink:0;';
+        lockBtn.textContent = '设为固定';
+        lockBtn.addEventListener('click', () => {
+          state.fixedMap.set(activeItem.pid, activeItem.cells.map(c => [...c]));
+          state.orients.set(activeItem.pid, inferOrientFromCells(activeItem.pid, activeItem.cells));
+          state.selectedId = activeItem.pid;
+          invalidateSolutions();
+          haptic(12);
+          showToast(`已将${p.name}设为固定模块`);
+          renderAll();
+        });
+        elSolInspector.appendChild(lockBtn);
+      } else {
+        elSolInspector.innerHTML = '<span style="color:var(--muted)">拖动上方滑块逐步查看，或点击任意色块单独高亮</span>';
+      }
+
+      elSolChips.innerHTML = '';
+      ordered.forEach((item, idx) => {
+        const stepNo = idx + 1;
+        const p = PIECE_BY_ID[item.pid];
+        const placed = stepNo <= state.solStep;
+        const selected = state.focusedSolPieceId === item.pid || (!state.focusedSolPieceId && state.solStep === stepNo && state.solStep < totalSteps);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sol-chip' + (selected ? ' chip-active' : '') + (placed ? '' : ' chip-pending');
+        btn.innerHTML = `<span class="color-dot" style="background:${p.base}"></span><span>${stepNo}.${p.name}</span>`;
+        btn.addEventListener('click', () => {
+          haptic(6);
+          if (stepNo > state.solStep) {
+            state.solStep = stepNo;
+            state.focusedSolPieceId = item.pid;
+          } else {
+            state.focusedSolPieceId = (state.focusedSolPieceId === item.pid) ? null : item.pid;
+          }
+          renderAll();
+        });
+        elSolChips.appendChild(btn);
+      });
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderTray();
+      renderUI();
+    }
+
+    // =========================================================================
+    // 7. Touch-First + Desktop Drag-and-Drop, Tap-to-Place & Rotate/Flip
+    // =========================================================================
+    function invalidateSolutions() {
+      state.solveTaskId++;
+      state.solving = false;
+      state.solveResult = null;
+      state.viewingSolutions = false;
+      state.focusedSolPieceId = null;
+    }
+
+    function clientToBoardSVG(clientX, clientY) {
+      const rect = boardSvg.getBoundingClientRect();
+      const x = ((clientX - rect.left) / rect.width) * VIEW_W;
+      const y = ((clientY - rect.top) / rect.height) * VIEW_H;
+      const inside = clientX >= rect.left - 22 && clientX <= rect.right + 22
+                  && clientY >= rect.top - 22 && clientY <= rect.bottom + 22;
+      return { x, y, inside, scale: rect.width / VIEW_W };
+    }
+
+    function computeSnapAtClient(clientX, clientY, pieceId, cellsRel, grabU, grabV) {
+      const pt = clientToBoardSVG(clientX, clientY);
+      if (!pt.inside) return null;
+      const [uf, vf] = xyToUV(pt.x, pt.y);
+      const u0 = Math.round(uf - grabU);
+      const v0 = Math.round(vf - grabV);
+      const placed = cellsRel.map(([du, dv]) => [u0 + du, v0 + dv]);
+      const valid = canPlaceCells(placed, state.fixedMap, pieceId);
+      if (!valid && !placed.some(([u, v]) => isInsideBoard(u, v))) return null;
+      return { cells: placed, valid };
+    }
+
+    function onTrayTileDown(e, pieceId) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      if (state.fixedMap.has(pieceId)) {
+        state.selectedId = (state.selectedId === pieceId) ? null : pieceId;
+        state.hoverPreview = null;
+        haptic(6);
+        renderAll();
+        return;
+      }
+
+      const o = state.orients.get(pieceId);
+      const cellsRel = transformCells(PIECE_BY_ID[pieceId].cells, o.rot, o.flipped);
+      const [gu, gv] = cellsCentroid(cellsRel);
+      const rect = boardSvg.getBoundingClientRect();
+
+      state.drag = {
+        pointerId: e.pointerId,
+        pieceId,
+        source: 'tray',
+        liftY: e.pointerType === 'touch' ? TOUCH_LIFT_Y : 0,
+        startX: e.clientX,
+        startY: e.clientY,
+        currX: e.clientX,
+        currY: e.clientY,
+        active: false,
+        originalCells: null,
+        cellsRel,
+        grabU: gu,
+        grabV: gv,
+        scale: rect.width / VIEW_W,
+        snap: null,
+        lastValidKey: ''
+      };
+    }
+
+    function onBoardPieceDown(e, pieceId) {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (state.viewingSolutions) {
+        state.viewingSolutions = false;
+        state.focusedSolPieceId = null;
+      }
+
+      const origCells = state.fixedMap.get(pieceId).map(c => [...c]);
+      state.orients.set(pieceId, inferOrientFromCells(pieceId, origCells));
+
+      const pt = clientToBoardSVG(e.clientX, e.clientY);
+      const [uf, vf] = xyToUV(pt.x, pt.y);
+      let minU = Infinity, minV = Infinity;
+      for (const [u, v] of origCells) { if (u < minU) minU = u; if (v < minV) minV = v; }
+      const cellsRel = normalizeCells(origCells);
+
+      state.drag = {
+        pointerId: e.pointerId,
+        pieceId,
+        source: 'board',
+        liftY: e.pointerType === 'touch' ? Math.round(TOUCH_LIFT_Y * 0.72) : 0,
+        startX: e.clientX,
+        startY: e.clientY,
+        currX: e.clientX,
+        currY: e.clientY,
+        active: false,
+        originalCells: origCells,
+        cellsRel,
+        grabU: uf - minU,
+        grabV: vf - minV,
+        scale: pt.scale,
+        snap: null,
+        lastValidKey: ''
+      };
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      state.lastPointerX = e.clientX;
+      state.lastPointerY = e.clientY;
+
+      const d = state.drag;
+      if (d) {
+        if (e.pointerId !== d.pointerId) return;
+        d.currX = e.clientX;
+        d.currY = e.clientY;
+        if (!d.active) {
+          if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
+          d.active = true;
+          state.selectedId = d.pieceId;
+          state.hoverPreview = null;
+          if (d.source === 'board') state.fixedMap.delete(d.pieceId);
+          invalidateSolutions();
+          haptic(8);
+          renderTray();
+          renderUI();
+        }
+        const effY = e.clientY - d.liftY;
+        d.snap = computeSnapAtClient(e.clientX, effY, d.pieceId, d.cellsRel, d.grabU, d.grabV);
+
+        if (d.snap && d.snap.valid) {
+          const key = d.snap.cells.join('|');
+          if (key !== d.lastValidKey) { d.lastValidKey = key; haptic(5); }
+          showToast('', true);
+        } else if (d.source === 'board' && !clientToBoardSVG(e.clientX, effY).inside) {
+          showToast('松手将模块移回托盘', true);
+        } else {
+          showToast('', true);
+        }
+        renderDragGhost();
+        renderBoard();
+        return;
+      }
+
+      // Desktop mouse hover preview when an unplaced piece is selected
+      if (e.pointerType === 'mouse' && !state.viewingSolutions && state.selectedId && !state.fixedMap.has(state.selectedId)) {
+        const pid = state.selectedId;
+        const o = state.orients.get(pid);
+        const cellsRel = transformCells(PIECE_BY_ID[pid].cells, o.rot, o.flipped);
+        const [gu, gv] = cellsCentroid(cellsRel);
+        const snap = computeSnapAtClient(e.clientX, e.clientY, pid, cellsRel, gu, gv);
+        const nextPreview = snap ? { pieceId: pid, cells: snap.cells, valid: snap.valid } : null;
+        const prevKey = state.hoverPreview ? `${state.hoverPreview.pieceId}|${state.hoverPreview.valid}|${state.hoverPreview.cells}` : '';
+        const nextKey = nextPreview ? `${nextPreview.pieceId}|${nextPreview.valid}|${nextPreview.cells}` : '';
+        if (prevKey !== nextKey) {
+          state.hoverPreview = nextPreview;
+          renderBoard();
+        }
+      }
+    });
+
+    function finishDrag(e, cancelled = false) {
+      const d = state.drag;
+      if (!d || (e && e.pointerId !== d.pointerId)) return;
+      state.drag = null;
+      dragGhostEl.style.display = 'none';
+      showToast('', true);
+
+      if (!d.active) {
+        state.selectedId = (state.selectedId === d.pieceId && d.source === 'tray') ? null : d.pieceId;
+        state.hoverPreview = null;
+        haptic(6);
+        renderAll();
+        return;
+      }
+
+      if (!cancelled && d.snap && d.snap.valid) {
+        state.fixedMap.set(d.pieceId, d.snap.cells);
+        state.orients.set(d.pieceId, inferOrientFromCells(d.pieceId, d.snap.cells));
+        state.selectedId = d.pieceId;
+        haptic(12);
+      } else if (d.source === 'board') {
+        const effY = (e ? e.clientY : d.currY) - d.liftY;
+        if (cancelled || clientToBoardSVG(e ? e.clientX : d.currX, effY).inside) {
+          state.fixedMap.set(d.pieceId, d.originalCells);
+          state.orients.set(d.pieceId, inferOrientFromCells(d.pieceId, d.originalCells));
+          if (!cancelled) showToast('此处重叠或越界，已恢复原位');
+        } else {
+          haptic(10);
+          showToast(`已将${PIECE_BY_ID[d.pieceId].name}移回托盘`);
+        }
+      }
+      invalidateSolutions();
+      renderAll();
+    }
+
+    window.addEventListener('pointerup', (e) => finishDrag(e, false));
+    window.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+    boardSvg.addEventListener('pointerleave', () => {
+      if (state.hoverPreview) {
+        state.hoverPreview = null;
+        renderBoard();
+      }
+    });
+
+    boardSvg.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (state.drag || state.viewingSolutions) return;
+      if (!state.selectedId || state.fixedMap.has(state.selectedId)) return;
+
+      const pid = state.selectedId;
+      const o = state.orients.get(pid);
+      const cellsRel = transformCells(PIECE_BY_ID[pid].cells, o.rot, o.flipped);
+      const [gu, gv] = cellsCentroid(cellsRel);
+      const pt = clientToBoardSVG(e.clientX, e.clientY);
+      const [uf, vf] = xyToUV(pt.x, pt.y);
+      const baseU = Math.round(uf - gu);
+      const baseV = Math.round(vf - gv);
+
+      const offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1]];
+      for (const [du, dv] of offsets) {
+        const cand = cellsRel.map(([u, v]) => [baseU + du + u, baseV + dv + v]);
+        if (canPlaceCells(cand, state.fixedMap, pid)) {
+          state.fixedMap.set(pid, cand);
+          state.hoverPreview = null;
+          invalidateSolutions();
+          haptic(12);
+          renderAll();
+          return;
+        }
+      }
+      showToast('此处放不下，点「旋转 / 翻转」或换个位置');
+    });
+
+    function transformActive(action) {
+      if (state.drag && state.drag.active) {
+        const d = state.drag;
+        const o = state.orients.get(d.pieceId);
+        if (action === 'rot') o.rot = (o.rot + 1) % 4;
+        else if (action === 'rotCCW') o.rot = (o.rot + 3) % 4;
+        else if (action === 'flip') { o.flipped = !o.flipped; o.rot = (4 - o.rot) % 4; }
+        d.cellsRel = transformCells(PIECE_BY_ID[d.pieceId].cells, o.rot, o.flipped);
+        const [gu, gv] = cellsCentroid(d.cellsRel);
+        d.grabU = gu; d.grabV = gv;
+        d.snap = computeSnapAtClient(d.currX, d.currY - d.liftY, d.pieceId, d.cellsRel, d.grabU, d.grabV);
+        renderDragGhost();
+        renderBoard();
+        renderTray();
+        return;
+      }
+
+      const pid = state.selectedId;
+      if (!pid) return;
+      const o = state.orients.get(pid);
+      const next = { rot: o.rot, flipped: o.flipped };
+      if (action === 'rot') next.rot = (next.rot + 1) % 4;
+      else if (action === 'rotCCW') next.rot = (next.rot + 3) % 4;
+      else if (action === 'flip') { next.flipped = !next.flipped; next.rot = (4 - next.rot) % 4; }
+
+      const nextRel = transformCells(PIECE_BY_ID[pid].cells, next.rot, next.flipped);
+
+      if (!state.fixedMap.has(pid)) {
+        state.orients.set(pid, next);
+        if (state.hoverPreview) {
+          const [gu, gv] = cellsCentroid(nextRel);
+          const snap = computeSnapAtClient(state.lastPointerX, state.lastPointerY, pid, nextRel, gu, gv);
+          state.hoverPreview = snap ? { pieceId: pid, cells: snap.cells, valid: snap.valid } : null;
+        }
+        haptic(6);
+        renderAll();
+        return;
+      }
+
+      const cur = state.fixedMap.get(pid);
+      const [cu, cv] = cellsCentroid(cur);
+      const [nu, nv] = cellsCentroid(nextRel);
+      const baseU = Math.round(cu - nu);
+      const baseV = Math.round(cv - nv);
+
+      const offsets = [];
+      for (let du = -2; du <= 2; du++) {
+        for (let dv = -2; dv <= 2; dv++) offsets.push([du, dv, du * du + dv * dv]);
+      }
+      offsets.sort((a, b) => a[2] - b[2]);
+
+      for (const [du, dv] of offsets) {
+        const cand = nextRel.map(([u, v]) => [baseU + du + u, baseV + dv + v]);
+        if (canPlaceCells(cand, state.fixedMap, pid)) {
+          state.fixedMap.set(pid, cand);
+          state.orients.set(pid, next);
+          invalidateSolutions();
+          haptic(8);
+          renderAll();
+          return;
+        }
+      }
+      showToast('周围空间不足，请先挪开再旋转/翻转');
+    }
+
+    // Desktop conveniences: right-click / wheel during drag, keyboard shortcuts
+    window.addEventListener('contextmenu', (e) => {
+      if (state.drag && state.drag.active) {
+        e.preventDefault();
+        transformActive('rot');
+      }
+    });
+    window.addEventListener('wheel', (e) => {
+      if (state.drag && state.drag.active) {
+        e.preventDefault();
+        transformActive(e.deltaY >= 0 ? 'rot' : 'rotCCW');
+      }
+    }, { passive: false });
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if ((k === 'r' || e.key === ' ') && (state.drag?.active || state.selectedId)) {
+        e.preventDefault();
+        transformActive('rot');
+      } else if ((k === 'f' || k === 'x') && (state.drag?.active || state.selectedId)) {
+        e.preventDefault();
+        transformActive('flip');
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !state.drag?.active && state.selectedId && state.fixedMap.has(state.selectedId)) {
+        e.preventDefault();
+        const name = PIECE_BY_ID[state.selectedId].name;
+        state.fixedMap.delete(state.selectedId);
+        invalidateSolutions();
+        showToast(`已将${name}移回托盘`);
+        renderAll();
+      } else if (e.key === 'ArrowLeft' && state.viewingSolutions && state.solveResult?.solutions.length > 1) {
+        e.preventDefault();
+        goToSolution(state.currentSolIdx - 1);
+      } else if (e.key === 'ArrowRight' && state.viewingSolutions && state.solveResult?.solutions.length > 1) {
+        e.preventDefault();
+        goToSolution(state.currentSolIdx + 1);
+      }
+    });
+
+    // =========================================================================
+    // 8. Async Solving & Navigation
+    // =========================================================================
+    function startSolving() {
+      const taskId = ++state.solveTaskId;
+      const t0 = performance.now();
+      state.selectedId = null;
+      state.hoverPreview = null;
+      state.focusedSolPieceId = null;
+
+      const engine = createDLXSolver(state.fixedMap, state.solveLimit, false);
+      if (engine.trivial) {
+        state.solving = false;
+        state.solveResult = {
+          rows: engine.rows, solutions: engine.solutions,
+          done: true, stopped: false, hitLimit: false,
+          ms: performance.now() - t0, reason: engine.reason
+        };
+        state.viewingSolutions = engine.solutions.length > 0;
+        state.currentSolIdx = 0;
+        state.solStep = engine.solutions.length > 0 ? engine.solutions[0].length : 0;
+        haptic(engine.solutions.length > 0 ? 15 : 25);
+        renderAll();
+        return;
+      }
+
+      state.solving = true;
+      state.viewingSolutions = false;
+      state.currentSolIdx = 0;
+      state.solveResult = {
+        rows: engine.rows, solutions: engine.solutions,
+        done: false, stopped: false, hitLimit: false, ms: 0, reason: null
+      };
+      renderAll();
+
+      function tick() {
+        if (state.solveTaskId !== taskId) return;
+        const finished = engine.runSlice(14);
+        state.solveResult.ms = performance.now() - t0;
+
+        if (!state.viewingSolutions && engine.solutions.length > 0) {
+          state.viewingSolutions = true;
+          state.currentSolIdx = 0;
+          state.solStep = engine.solutions[0].length;
+          renderBoard();
+        }
+
+        if (finished) {
+          state.solving = false;
+          state.solveResult.done = true;
+          state.solveResult.hitLimit = engine.isHitLimit();
+          haptic(engine.solutions.length > 0 ? 14 : 24);
+          renderAll();
+        } else {
+          renderUI();
+          setTimeout(tick, 0);
+        }
+      }
+      setTimeout(tick, 0);
+    }
+
+    function stopSolving() {
+      if (!state.solving) return;
+      state.solveTaskId++;
+      state.solving = false;
+      if (state.solveResult) { state.solveResult.stopped = true; state.solveResult.done = true; }
+      renderAll();
+    }
+
+    function goToSolution(idx) {
+      const res = state.solveResult;
+      if (!res || res.solutions.length === 0) return;
+      const clamped = Math.max(0, Math.min(idx, res.solutions.length - 1));
+      state.currentSolIdx = clamped;
+      state.solStep = res.solutions[clamped].length;
+      state.focusedSolPieceId = null;
+      haptic(6);
+      renderAll();
+    }
+
+    // =========================================================================
+    // 9. Bottom Sheet, Presets & Event Wiring
+    // =========================================================================
+    const sheetRoot = document.getElementById('sheet-root');
+    const sheetBackdrop = document.getElementById('sheet-backdrop');
+    const sheetPanel = document.getElementById('sheet-panel');
+
+    function openSheet() {
+      sheetRoot.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        sheetBackdrop.classList.add('open');
+        sheetPanel.classList.add('open');
+      });
+    }
+
+    function closeSheet() {
+      sheetBackdrop.classList.remove('open');
+      sheetPanel.classList.remove('open');
+      setTimeout(() => sheetRoot.classList.add('hidden'), 200);
+    }
+
+    function loadPreset(obj, toastText) {
+      invalidateSolutions();
+      state.fixedMap.clear();
+      state.selectedId = null;
+      state.hoverPreview = null;
+      for (const p of PIECES) state.orients.set(p.id, { rot: 0, flipped: false });
+      for (const [pid, cells] of Object.entries(obj)) {
+        state.fixedMap.set(pid, cells.map(c => [...c]));
+        state.orients.set(pid, inferOrientFromCells(pid, cells));
+      }
+      closeSheet();
+      if (toastText) showToast(toastText);
+      renderAll();
+    }
+
+    function loadRandomFour() {
+      const engine = createDLXSolver(new Map(), 1, true);
+      if (!engine.trivial) engine.runSlice(1500);
+      if (!engine.solutions || engine.solutions.length === 0) return;
+      const fullRows = engine.solutions[0].map(ri => engine.rows[ri]);
+      for (let i = fullRows.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = fullRows[i]; fullRows[i] = fullRows[j]; fullRows[j] = tmp;
+      }
+      const preset = {};
+      for (let i = 0; i < 4; i++) preset[fullRows[i].pid] = fullRows[i].cells;
+      loadPreset(preset, '已随机固定 4 块（保证有解）');
+    }
+
+    document.getElementById('btn-open-sheet').addEventListener('click', openSheet);
+    document.getElementById('btn-close-sheet').addEventListener('click', closeSheet);
+    sheetBackdrop.addEventListener('click', closeSheet);
+
+    document.getElementById('preset-photo').addEventListener('click', () => loadPreset(PHOTO_PRESET, '已载入原题（4 块固定）'));
+    document.getElementById('preset-two').addEventListener('click', () => loadPreset(TWO_PIECE_PRESET, '已载入 2 块示例（7 解）'));
+    document.getElementById('preset-random').addEventListener('click', loadRandomFour);
+    document.getElementById('preset-clear').addEventListener('click', () => loadPreset({}, '已清空棋盘'));
+    document.getElementById('btn-quick-clear').addEventListener('click', () => {
+      if (state.fixedMap.size === 0) return;
+      loadPreset({}, '已清空棋盘');
+    });
+
+    document.querySelectorAll('.limit-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.solveLimit = parseInt(btn.dataset.limit, 10) || 0;
+        document.querySelectorAll('.limit-pill').forEach(b => b.classList.toggle('active', b === btn));
+        haptic(6);
+      });
+    });
+
+    btnRotate.addEventListener('click', () => transformActive('rot'));
+    btnFlip.addEventListener('click', () => transformActive('flip'));
+    btnRemove.addEventListener('click', () => {
+      if (!state.selectedId || !state.fixedMap.has(state.selectedId)) return;
+      const name = PIECE_BY_ID[state.selectedId].name;
+      state.fixedMap.delete(state.selectedId);
+      invalidateSolutions();
+      haptic(8);
+      showToast(`已将${name}移回托盘`);
+      renderAll();
+    });
+
+    btnSolve.addEventListener('click', startSolving);
+    btnStop.addEventListener('click', stopSolving);
+    document.getElementById('btn-back-edit').addEventListener('click', () => {
+      state.viewingSolutions = false;
+      state.focusedSolPieceId = null;
+      renderAll();
+    });
+
+    btnSolPrev.addEventListener('click', () => goToSolution(state.currentSolIdx - 1));
+    btnSolNext.addEventListener('click', () => goToSolution(state.currentSolIdx + 1));
+    inpSolIdx.addEventListener('change', () => {
+      const v = parseInt(inpSolIdx.value, 10);
+      if (!isNaN(v)) goToSolution(v - 1);
+    });
+
+    rngStep.addEventListener('input', () => {
+      state.solStep = parseInt(rngStep.value, 10) || 0;
+      state.focusedSolPieceId = null;
+      renderAll();
+    });
+    btnStepPrev.addEventListener('click', () => {
+      if (state.solStep > 0) { state.solStep--; state.focusedSolPieceId = null; haptic(5); renderAll(); }
+    });
+    btnStepNext.addEventListener('click', () => {
+      const total = (getActiveSolutionPieces() || []).length;
+      if (state.solStep < total) { state.solStep++; state.focusedSolPieceId = null; haptic(5); renderAll(); }
+    });
+
+    document.getElementById('chk-pin').addEventListener('change', (e) => {
+      state.showPins = e.target.checked;
+      renderBoard();
+    });
+    document.getElementById('chk-step-nums').addEventListener('change', (e) => {
+      state.showStepNums = e.target.checked;
+      renderBoard();
+    });
+
+    // Boot
+    initBoardBase();
+    loadPreset(PHOTO_PRESET);
+  </script>
+</body>
+</html>
